@@ -176,6 +176,8 @@ src_prepare() {
 	if ! use fontconfig; then
 		ecm_punt_bogus_dep XCB IMAGE
 		sed -e "s/check_X11_lib(Xft)/#&/" -i CMakeLists.txt || die
+
+		cmake_run_in xembed-sni-proxy ecm_punt_bogus_dep XCB IMAGE
 	fi
 
 	# TODO: try to get build switches upstreamed
