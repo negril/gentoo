@@ -424,42 +424,44 @@ ecm_punt_qt_module() {
 # supports prefix for find_package with multiple components.
 ecm_punt_bogus_dep() {
 
-	if [[ "$#" == 2 ]] ; then
+	if [[ "$#" -eq 2 ]] ; then
 		local prefix=${1}
 		local dep=${2}
-	elif [[ "$#" == 1 ]] ; then
+	elif [[ "$#" -eq 1 ]] ; then
 		local dep=${1}
 	else
 		die "${FUNCNAME[0]} must be passed either one or two arguments"
 	fi
 
 	if [[ ! -e "CMakeLists.txt" ]]; then
-		return
+		die "No CMakeLists.txt"
 	fi
 
-	if [[ -z ${prefix} ]]; then
-		sed -e "/find_package\s*(\s*${dep}\(\s\+[A-Z0-9_\$\s\{\}]*\)*\s*)/Is/^/# removed by ecm.eclass - /" \
-			-i CMakeLists.txt || die
-		return
-	else
+	# find_package can span multiple lines, find first and last
+	if !
 		pcre2grep -Mni "(?s)find_package\s*\(\s*${prefix}[^)]*?${dep}.*?\)" CMakeLists.txt > "${T}/bogus${dep}"
-	fi
-
-	# pcre2grep returns non-zero on no matches/error
-	if [[ $? -ne 0 ]] ; then
-		return
+		; then
+		die "pcre2grep returned non-zero on no matches/error $?"
 	fi
 
 	local length=$(wc -l "${T}/bogus${dep}" | cut -d " " -f 1)
 	local first=$(head -n 1 "${T}/bogus${dep}" | cut -d ":" -f 1)
-	local last=$(( length + first - 1))
 
-	sed -e "${first},${last}s/${dep}//" -i CMakeLists.txt || die
-
-	if [[ ${length} -eq 1 ]] ; then
-		sed -e "/find_package\s*(\s*${prefix}\(\s\+[A-Z0-9_\$\s\{\}]*\)*\s*)/Is/^/# removed by ecm.eclass - /" \
+	if [[ $# -eq 1 ]] ; then
+		# wrap find_package call in cmake multi-line comment
+		# comment all uses of ::dep
+		sed \
+			-e "${first}i #[=[removed by ecm.eclass" \
+			-e "$((first+length))i #]=]" \
+			-e "s/[^ ]*::${dep}/#[=[removed by ecm.eclass - &]=]/" \
 			-i CMakeLists.txt || die
+		return
 	fi
+
+	sed \
+		-e "s/ ${dep}/ #[=[removed by ecm.eclass -&]=]/" \
+		-e "s/${prefix}::${dep}/#[=[removed by ecm.eclass - &]=]/" \
+		-i CMakeLists.txt || die
 }
 
 # @FUNCTION: _ecm_punt_kdoctools_install
